@@ -1,0 +1,380 @@
+<!DOCTYPE html>
+<html lang="de">
+<!-- Ballhochhalten-Zähler. Stand: 30.12.2026 (Serie endet erst nach 4 s Pause oder nie, vorige Serie fortsetzbar, laufende Serie wird gesichert) -->
+<head>
+<meta charset="utf-8">
+<title>Ballhochhalten Zähler</title>
+<meta name="description" content="Zählt per Mikrofon, wie oft ein Tischtennisball auf dem Schläger aufkommt. Man legt das Handy daneben, tippt auf Start, setzt bei Bedarf auf null zurück und sieht die laufende Serie groß auf einem roten Schläger, dazu Rekord, letzte Serien und den Schallpegel. Der Klang des eigenen Schlägers lässt sich anlernen. Auch: Tischtennis-Jonglierzähler, Ping-Pong-Counter.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+:root{color-scheme:dark;--table:#174a9c;--deep:#0f3576;--line:#fff;--rubber:#d3202f;--ball:#ffb01f;--ink:#fff;--soft:#d5e2fa}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--table);color:var(--ink);font:16px/1.5 system-ui,Roboto,"Segoe UI",sans-serif;overflow-x:clip}
+section,header{max-width:760px;margin:auto;padding:0 18px}
+h1,h2{line-height:1.1;margin:0}
+button{font:inherit;font-weight:700;min-height:48px;border:2px solid #fff;border-radius:10px;background:transparent;color:#fff;padding:0 16px;cursor:pointer}
+button:focus-visible,input:focus-visible,summary:focus-visible{outline:3px solid var(--ball);outline-offset:3px}
+button:disabled{opacity:.45;cursor:default}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+header{display:flex;justify-content:space-between;align-items:baseline;padding-top:18px;gap:12px}
+header h1{font-size:22px}
+header p{margin:0;font-size:18px;color:var(--soft)}header b{color:#fff;font-size:26px;font-variant-numeric:tabular-nums}
+.bat{position:relative;width:min(100%,430px,56vh);margin:auto;container-type:inline-size}
+.bat svg{display:block;width:100%}
+#n{position:absolute;left:0;right:0;top:56%;transform:translateY(-50%);text-align:center;font-size:46cqw;font-weight:800;line-height:1;letter-spacing:-.04em;font-variant-numeric:tabular-nums}
+#n.long{font-size:34cqw}
+#ball.hop{animation:hop .34s cubic-bezier(.2,.7,.4,1)}
+@keyframes hop{0%{transform:translateY(34px)}100%{transform:none}}
+#msg{text-align:center;min-height:3em;margin:10px auto;max-width:34em}
+.go{display:grid;grid-template-columns:1fr 2fr 1fr;gap:10px}
+#start{grid-column:1/-1;background:var(--ball);border-color:var(--ball);color:#1c1300;font-size:20px;min-height:60px}
+#start.on{background:#fff;border-color:#fff;color:#0f3576}
+.go button{padding:0 6px}
+#join{grid-column:1/-1}#join[hidden]{display:none}
+#n.huge{font-size:29cqw}
+</style>
+<header><h1>Ballhochhalten</h1><p>Rekord <b id="best">0</b></p></header>
+<section>
+<div class="bat">
+<svg viewBox="0 0 400 400" aria-hidden="true">
+<defs><pattern id="pim" width="13" height="13" patternUnits="userSpaceOnUse"><circle cx="4" cy="4" r="1.9" fill="#b51724"/></pattern><clipPath id="c"><rect width="400" height="400"/></clipPath></defs>
+<g clip-path="url(#c)">
+<path d="M174 372h52l8 60h-68z" fill="#b9854e"/>
+<path d="M110 340q55 30 64 62h52q9-32 64-62z" fill="#d9a769"/>
+<ellipse cx="206" cy="228" rx="164" ry="152" fill="#0c2c63"/>
+<ellipse cx="200" cy="222" rx="164" ry="152" fill="#d9a769"/>
+<ellipse cx="200" cy="222" rx="159" ry="147" fill="#d3202f"/>
+<ellipse cx="200" cy="222" rx="159" ry="147" fill="url(#pim)"/>
+<path d="M100 340q100 34 200 0l-8 14q-92 26-184 0z" fill="#8f101b"/>
+</g>
+<g id="ball"><circle cx="200" cy="36" r="27" fill="#ffb01f"/><path d="M177 50a27 27 0 0 0 48-4 34 34 0 0 1-48 4z" fill="#db8a00"/><circle cx="191" cy="26" r="6" fill="#ffe2a6"/></g>
+</svg>
+<div id="n" role="status" aria-label="Aktuelle Serie">0</div>
+</div>
+<p id="msg">Handy etwa einen Meter entfernt hinlegen und auf Start tippen.</p>
+<div class="go"><button id="start">Start</button><button id="minus" aria-label="Einen Treffer abziehen">−1</button><button id="zero">Auf null</button><button id="plus" aria-label="Einen Treffer dazuzählen">+1</button><button id="join" hidden></button></div>
+</section>
+
+<style>
+.scope{margin-top:26px}
+.scope h2,.runs h2{font-size:19px;margin-bottom:8px}
+canvas{display:block;width:100%;height:130px;background:var(--deep);border-radius:10px}
+.scope p{margin:8px 0 0;font-size:14px;color:var(--soft)}
+.runs{margin-top:26px}
+#runs{display:flex;gap:6px;align-items:flex-end;height:120px;border-bottom:3px solid #fff}
+#runs div{flex:1;font-size:13px;line-height:26px;max-width:64px;background:#fff;color:#0f3576;font-weight:700;text-align:center;min-height:26px;border-radius:5px 5px 0 0;font-variant-numeric:tabular-nums}
+#runs div.top{background:var(--ball);color:#1c1300}
+#runs p{margin:auto;color:var(--soft)}
+#wipe{margin-top:10px;font-size:15px;min-height:44px}
+</style>
+<section class="scope"><h2>Was das Mikrofon hört</h2><canvas id="cv" role="img" aria-label="Schallpegel der letzten fünf Sekunden"></canvas>
+<p>Gestrichelt: Schwelle. Orange Punkte wurden gezählt, weiße Ringe verworfen.</p></section>
+<section class="runs"><h2>Letzte Serien</h2><div id="runs"></div><button id="wipe">Serien und Rekord löschen</button></section>
+
+<style>
+.set{margin-top:30px;background:var(--deep);max-width:none;padding:26px 0 40px}
+.set>div{max-width:760px;margin:auto;padding:0 18px;display:grid;gap:26px}
+.set h2{font-size:19px;margin-bottom:6px}
+.set p{margin:0 0 10px;color:var(--soft)}
+label{display:grid;grid-template-columns:1fr auto;font-weight:700;margin-top:12px}
+label small{grid-column:1/-1;font-weight:400;font-size:14px;color:var(--soft)}
+input[type=range]{grid-column:1/-1;width:100%;height:44px;margin:0;accent-color:var(--ball)}
+input[type=file]{width:100%;font:inherit;min-height:48px;color:#fff}
+input[type=file]::file-selector-button{font:inherit;font-weight:700;min-height:44px;border:2px solid #fff;border-radius:10px;background:transparent;color:#fff;padding:0 14px;margin-right:12px}
+.row{display:flex;gap:10px;flex-wrap:wrap}
+#res{color:#fff;font-weight:700;margin:8px 0 0}
+</style>
+<section class="set"><div>
+<div><h2>Eigenen Schläger anlernen</h2>
+<p id="lt">Zehnmal hochhalten, dann zählt die App nur noch Geräusche, die ähnlich klingen, und stellt die Schwelle passend ein.</p>
+<div class="row"><button id="learn">Anlernen</button><button id="forget">Gelernten Klang vergessen</button></div></div>
+<div><h2>Feineinstellung</h2>
+<label for="thr">Schwelle <output id="thrO"></output><input type="range" id="thr" min="6" max="40" step="1"><small>Höher, wenn Nebengeräusche mitzählen. Niedriger, wenn Treffer fehlen.</small></label>
+<label for="dead">Totzeit <output id="deadO"></output><input type="range" id="dead" min="80" max="300" step="10"><small>So lange wird nach einem Treffer nichts gezählt. Höher, wenn ein Treffer doppelt zählt.</small></label>
+<label for="gap">Serie endet nach <output id="gapO"></output><input type="range" id="gap" min="1" max="10.5" step="0.5"><small>Kommt so lange kein Treffer, beginnt der nächste eine neue Serie. Ganz rechts endet sie nur mit „Auf null“ oder „Stopp“.</small></label></div>
+<div><h2>Aufnahme auswerten</h2>
+<p>Falls das Mikrofon hier gesperrt ist: mit der Recorder-App aufnehmen und die Datei hier öffnen. Sie bleibt auf deinem Gerät.</p>
+<input type="file" id="file" accept="audio/*,video/*" aria-label="Aufnahme öffnen"><p id="res" role="status"></p></div>
+</div></section>
+
+<script>
+{
+/* Der Detektor läuft sample-genau, im AudioWorklet oder (Ersatz) im ScriptProcessor. */
+const detectorSource = `
+class Detector {
+  constructor(fs, emit) {
+    this.fs = fs; this.emit = emit; this.thr = 16; this.dead = 0.12;
+    // Hochpass 1,2 kHz: entfernt Stimme-Grundton, Schritte, Brummen
+    const w = 2*Math.PI*1200/fs, a = Math.sin(w)/Math.SQRT2, c = Math.cos(w), a0 = 1+a;
+    this.b0 = (1+c)/2/a0; this.b1 = -(1+c)/a0; this.a1 = -2*c/a0; this.a2 = (1-a)/a0;
+    this.x1=this.x2=this.y1=this.y2=0;
+    this.flen = Math.round(fs*0.002); this.sum = 0; this.k = 0; this.frame = 0;
+    this.floor = null; this.pre = []; this.hit = null; this.last = -1e9;
+    this.buf = new Float32Array(4096); this.pos = 0; this.show = -120;
+  }
+  push(input) {
+    for (let i = 0; i < input.length; i++) {
+      const x = input[i], y = this.b0*x + this.b1*this.x1 + this.b0*this.x2 - this.a1*this.y1 - this.a2*this.y2;
+      this.x2=this.x1; this.x1=x; this.y2=this.y1; this.y1=y;
+      this.buf[this.pos++ & 4095] = y; this.sum += y*y;
+      if (++this.k === this.flen) { this.step(10*Math.log10(this.sum/this.k + 1e-10)); this.sum = 0; this.k = 0; }
+    }
+  }
+  step(l) {
+    const t = this.frame++ * 0.002;
+    if (this.frame < 25) return;                       // Filter einschwingen lassen
+    if (this.floor === null) this.floor = l;
+    this.floor += (l < this.floor ? 0.03 : 0.0015) * (l - this.floor);
+    if (this.floor < -90) this.floor = -90;
+    const h = this.hit;
+    if (h) {
+      h.n++;
+      if (h.n <= 6 && l > h.peak) h.peak = l;
+      if (h.n === 12) h.spec = this.spectrum();         // Klangbild der ersten rund 21 ms
+      if (h.n > 22) h.tail += l/8;
+      if (h.n === 30) {                                 // nach 60 ms muss der Klick verklungen sein
+        this.emit({ type:'hit', t:h.t, peak:h.peak, over:h.peak-h.floor, spec:h.spec, ok:h.peak-h.tail > 8 });
+        this.hit = null;
+      }
+    } else if (t - this.last >= this.dead && this.pre.length === 10) {
+      let p = 0; for (let i = 0; i < 8; i++) p += this.pre[i]/8;
+      if (l > this.floor + this.thr && l - p > 9) {
+        this.hit = { t, n:0, peak:l, floor:this.floor, tail:0, spec:null }; this.last = t;
+      }
+    }
+    this.pre.push(l); if (this.pre.length > 10) this.pre.shift();
+    if (l > this.show) this.show = l;
+    if (this.frame % 10 === 0) { this.emit({ type:'level', t, l:this.show, floor:this.floor }); this.show = -120; }
+  }
+  spectrum() {
+    const N = Math.round(this.fs*0.021), out = [];
+    for (let b = 0; b < 10; b++) {
+      let e = 0;
+      for (let q = 0; q < 5; q++) {
+        const f = 1000*Math.pow(10, (b + q/5)/10), w = 2*Math.PI*f/this.fs, c = 2*Math.cos(w);
+        let s1 = 0, s2 = 0;
+        for (let i = 0; i < N; i++) { const s = this.buf[(this.pos-N+i) & 4095] + c*s1 - s2; s2 = s1; s1 = s; }
+        e += s1*s1 + s2*s2 - c*s1*s2;
+      }
+      out.push(10*Math.log10(e + 1e-9));
+    }
+    const m = out.reduce((a,v)=>a+v)/10;
+    return out.map(v => v-m);
+  }
+}`;
+const Detector = new Function(detectorSource + ';return Detector')();
+const workletSource = detectorSource + `
+registerProcessor('hits', class extends AudioWorkletProcessor {
+  constructor(){ super(); this.d = new Detector(sampleRate, m => this.port.postMessage(m));
+    this.port.onmessage = e => Object.assign(this.d, e.data); }
+  process(inp){ if (inp[0][0]) this.d.push(inp[0][0]); return true; }
+});`;
+
+const $ = id => document.getElementById(id);
+const KEY = 'ballzaehler1';
+const S = { thr:16, dead:120, gap:4, runs:[], best:0, sound:null, run:0 };
+try {
+  const old = JSON.parse(localStorage.getItem(KEY) || '{}');
+  if (!old.v && old.gap === 2) delete old.gap;         // alte Vorgabe war zu kurz
+  Object.assign(S, old, { v:2 });
+  if (S.run > 1) { S.runs = [...S.runs, S.run].slice(-10); S.best = Math.max(S.best, S.run); } // Seite mitten in der Serie geschlossen
+} catch {}
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch {} };
+
+let live = null, count = 0, lastT = null, open = false, learning = null, now = 0;
+let levels = [], marks = [], quiet = -1, prev = S.run > 1 ? S.run : 0;
+
+/* ---------- Anzeige ---------- */
+const say = t => $('msg').textContent = t;
+function paint() {
+  $('n').textContent = count; $('n').classList.toggle('long', count > 99); $('n').classList.toggle('huge', count > 999);
+  $('join').hidden = !prev; $('join').textContent = `Vorige Serie fortsetzen (${prev})`;
+  $('best').textContent = Math.max(S.best, count);
+  $('minus').disabled = $('plus').disabled = $('zero').disabled = !count && !open;
+  const top = Math.max(1, ...S.runs);
+  $('runs').innerHTML = S.runs.length
+    ? S.runs.slice(top > 999 ? -7 : -10).map(r => `<div class="${r===top?'top':''}" style="height:${r/top*100}%">${+r}</div>`).join('')
+    : '<p>Noch keine Serie</p>';
+}
+function hop() { const b = $('ball'); b.classList.remove('hop'); b.getBoundingClientRect(); b.classList.add('hop'); }
+function settings() {
+  $('thr').value = S.thr; $('dead').value = S.dead; $('gap').value = S.gap;
+  $('thrO').textContent = S.thr + ' dB'; $('deadO').textContent = S.dead + ' ms';
+  $('gapO').textContent = S.gap > 10 ? 'nie von selbst' : String(S.gap).replace('.', ',') + ' s';
+  $('forget').disabled = !S.sound;
+  live?.set({ thr:S.thr, dead:S.dead/1000 });
+}
+
+/* ---------- Serienlogik ---------- */
+const dist = (a, b) => Math.sqrt(a.reduce((s, v, i) => s + (v-b[i])**2, 0) / a.length);
+const fits = h => h.ok && (!S.sound || dist(h.spec, S.sound.mean) <= S.sound.limit);
+
+function closeRun() {
+  if (!open) return;
+  open = false; S.run = 0;
+  if (count > 1) { prev = count; S.runs.push(count); S.runs = S.runs.slice(-10); }
+  const rec = count > 1 && count > S.best;
+  if (rec) { S.prevBest = S.best; S.best = count; }
+  save(); paint();
+  if (live && !learning) say(count > 1 ? `Serie beendet: ${count}.${rec ? ' Neuer Rekord!' : ''} Der nächste Treffer startet eine neue.` : 'Bereit. Leg los.');
+}
+function onHit(h) {
+  if (h.t < quiet) return;                             // Tippgeräusch beim Zurücksetzen
+  const good = learning ? h.ok : fits(h);
+  marks.push({ t:h.t, l:h.peak, good });
+  if (!good) return;
+  hop();
+  if (learning) {
+    learning.push(h); say(`Anlernen: ${learning.length} von 10`);
+    if (learning.length === 10) finishLearning();
+    return;
+  }
+  if (!open) { count = 0; open = true; say(prev ? `Neue Serie. Die vorige hatte ${prev}.` : 'Serie läuft'); }
+  count++; lastT = h.t; S.run = count; save(); paint();
+}
+function finishLearning() {
+  const L = learning; learning = null;
+  const avg = xs => xs[0].map((_, i) => xs.reduce((s, x) => s + x[i], 0) / xs.length);
+  // Ausreißer (Nebengeräusche beim Anlernen) aussortieren: die acht ähnlichsten behalten
+  const rough = avg(L.map(h => h.spec));
+  const keep = L.slice().sort((a, b) => dist(a.spec, rough) - dist(b.spec, rough)).slice(0, 8);
+  const mean = avg(keep.map(h => h.spec));
+  const worst = Math.max(...keep.map(h => dist(h.spec, mean)));
+  S.sound = { mean, limit: Math.min(9, Math.max(4, worst*1.5)) };
+  const over = keep.map(h => h.over).sort((a, b) => a-b)[1];
+  S.thr = Math.round(Math.min(40, Math.max(6, over*0.6)));
+  save(); settings();
+  $('learn').textContent = 'Neu anlernen';
+  say('Klang gelernt. Ab jetzt wird gezählt.');
+}
+function onMessage(m) {
+  if (m.type === 'hit') return onHit(m);
+  now = m.t; levels.push(m); if (levels.length > 260) levels.shift();
+  if (marks[0] && marks[0].t < now-6) marks.shift();
+  if (open && lastT !== null && S.gap <= 10 && now-lastT > S.gap) closeRun();
+}
+
+/* ---------- Mikrofon ---------- */
+const awake = () => navigator.wakeLock?.request('screen').then(l => { if (live) live.lock = l; else l.release(); }).catch(() => {});
+document.addEventListener('visibilitychange', () => { if (live && !document.hidden) { live.ctx.resume(); awake(); } });
+async function start() {
+  $('start').disabled = true; say('Mikrofon wird geöffnet …');
+  let stream, ctx;
+  try {
+    if (!navigator.mediaDevices?.getUserMedia) throw Object.assign(new Error(), { name:'NoApi' });
+    // Sprachfilter des Handys aus: sie würden die kurzen Klicks wegrechnen
+    stream = await navigator.mediaDevices.getUserMedia({ audio:{ echoCancellation:false, noiseSuppression:false, autoGainControl:false, channelCount:1 } });
+    ctx = new AudioContext(); await ctx.resume();
+    const src = ctx.createMediaStreamSource(stream), mute = ctx.createGain(); mute.gain.value = 0; mute.connect(ctx.destination);
+    let node, set;
+    try {
+      const url = URL.createObjectURL(new Blob([workletSource], { type:'text/javascript' }));
+      await ctx.audioWorklet.addModule(url);
+      node = new AudioWorkletNode(ctx, 'hits'); node.port.onmessage = e => live && onMessage(e.data);
+      set = o => node.port.postMessage(o);
+    } catch {
+      const d = new Detector(ctx.sampleRate, m => live && onMessage(m));
+      node = ctx.createScriptProcessor(1024, 1, 1); node.onaudioprocess = e => d.push(e.inputBuffer.getChannelData(0));
+      set = o => Object.assign(d, o);
+    }
+    src.connect(node); node.connect(mute);
+    levels = []; marks = []; lastT = null; now = 0; quiet = -1;
+    live = { stream, ctx, set, lock:null };
+    awake();
+    stream.getAudioTracks()[0].onended = () => stop('Das Mikrofon wurde getrennt.');
+    settings(); $('start').textContent = 'Stopp'; $('start').classList.add('on');
+    say('Mikrofon an. Leg los.'); requestAnimationFrame(draw);
+    return true;
+  } catch (e) {
+    stream?.getTracks().forEach(t => t.stop()); ctx?.close();
+    say(e.name === 'NotFoundError' ? 'Kein Mikrofon gefunden.'
+      : e.name === 'NoApi' ? 'Der Browser gibt hier kein Mikrofon frei. Die Seite muss über https:// oder localhost geöffnet werden.'
+      : 'Kein Zugriff aufs Mikrofon. Gerade erlaubt? Dann noch einmal Start tippen. Sonst die Mikrofonberechtigung des Browsers prüfen oder die Seite direkt im Browser öffnen.');
+    return false;
+  } finally { $('start').disabled = false; }
+}
+function stop(text) {
+  if (!live) return;
+  closeRun(); learning = null;
+  live.stream.getTracks().forEach(t => t.stop()); live.ctx.close(); live.lock?.release().catch(() => {});
+  live = null; $('start').textContent = 'Start'; $('start').classList.remove('on'); $('learn').textContent = S.sound ? 'Neu anlernen' : 'Anlernen';
+  say(text || 'Angehalten.');
+}
+
+/* ---------- Pegelbild ---------- */
+function draw() {
+  const cv = $('cv'), r = devicePixelRatio || 1, W = cv.clientWidth, H = cv.clientHeight, g = cv.getContext('2d');
+  if (cv.width !== Math.round(W*r)) { cv.width = Math.round(W*r); cv.height = Math.round(H*r); }
+  g.setTransform(r, 0, 0, r, 0, 0); g.clearRect(0, 0, W, H);
+  const X = t => W - (now-t)/5*W, Y = l => H - 6 - (Math.max(-95, Math.min(0, l))+95)/95*(H-18);
+  g.fillStyle = '#8fb5f5'; const w = W/250 + .6;
+  for (const p of levels) { const y = Y(p.l); g.fillRect(X(p.t)-w, y, w, H-y); }
+  g.strokeStyle = '#fff'; g.lineWidth = 1.5; g.setLineDash([6, 5]); g.beginPath();
+  levels.forEach((p, i) => g[i ? 'lineTo' : 'moveTo'](X(p.t), Y(p.floor+S.thr))); g.stroke(); g.setLineDash([]);
+  for (const m of marks) { g.beginPath(); g.arc(X(m.t), Math.max(8, Y(m.l)-6), 5, 0, 7); if (m.good) { g.fillStyle = '#ffb01f'; g.fill(); } else { g.lineWidth = 2; g.stroke(); } }
+  if (live) requestAnimationFrame(draw);
+}
+
+/* ---------- Aufnahme ---------- */
+async function analyse(file) {
+  $('res').textContent = 'Wird ausgewertet …';
+  try {
+    const ctx = new OfflineAudioContext(1, 1, 48000), a = await ctx.decodeAudioData(await file.arrayBuffer());
+    const hits = [], d = new Detector(a.sampleRate, m => m.type === 'hit' && fits(m) && hits.push(m.t));
+    d.thr = S.thr; d.dead = S.dead/1000; d.push(a.getChannelData(0));
+    const runs = []; let p = 0;
+    for (const t of hits) { if (!runs.length || (S.gap <= 10 && t-p > S.gap)) runs.push(0); runs[runs.length-1]++; p = t; }
+    $('res').textContent = hits.length ? `${hits.length} Treffer, Serien: ${runs.join(', ')}` : 'Keine Treffer erkannt. Schwelle senken und noch einmal öffnen.';
+  } catch { $('res').textContent = 'Diese Datei lässt sich nicht lesen. Am besten als WAV, M4A oder OGG aufnehmen.'; }
+}
+
+/* ---------- Bedienung ---------- */
+$('start').onclick = () => live ? stop() : start();
+function fix(d) {
+  if (open) { count = Math.max(0, count+d); if (!count) open = false; S.run = count; save(); }
+  else if (count) {                                    // beendete Serie nachträglich korrigieren
+    const i = S.runs.length-1, was = count; count = Math.max(1, count+d);
+    if (S.runs[i] === was) S.runs[i] = count; else if (count > 1) S.runs.push(count);
+    if (S.best === was) S.best = Math.max(...S.runs, S.prevBest || 0); else S.best = Math.max(S.best, count);
+    if (prev) prev = count;
+    save(); if (live) say(`Serie korrigiert: ${count}.`);
+  }
+  paint();
+}
+$('zero').onclick = () => {                            // laufende Serie verwerfen; beendete Serien und Rekord bleiben
+  const lost = open && count > 1 ? ` Laufende Serie (${count}) verworfen.` : '';
+  count = 0; open = false; prev = 0; lastT = null; quiet = now+0.6; S.run = 0; save(); paint();
+  say((live ? 'Auf null. Leg los.' : 'Auf null.')+lost);
+};
+$('join').onclick = async () => {                       // falsche Trennung rückgängig: beide Teile zusammenzählen
+  const p = prev; if (!live && !await start()) return;
+  if (S.runs[S.runs.length-1] === p) S.runs.pop();
+  count = p+(open ? count : 0); open = true; prev = 0; lastT = now; quiet = now+0.6; S.run = count;
+  save(); paint(); say('Es geht weiter.');
+};
+$('minus').onclick = () => fix(-1); $('plus').onclick = () => fix(1);
+$('wipe').onclick = () => {
+  const b = $('wipe');
+  if (b.dataset.sure) { S.runs = []; S.best = S.prevBest = 0; count = 0; open = false; prev = 0; S.run = 0; save(); paint(); delete b.dataset.sure; b.textContent = 'Serien und Rekord löschen'; }
+  else { b.dataset.sure = 1; b.textContent = 'Wirklich löschen?'; setTimeout(() => { delete b.dataset.sure; b.textContent = 'Serien und Rekord löschen'; }, 4000); }
+};
+$('learn').onclick = async () => {
+  if (learning) { learning = null; $('learn').textContent = S.sound ? 'Neu anlernen' : 'Anlernen'; say('Anlernen abgebrochen.'); return; }
+  if (!live && !await start()) { scrollTo({ top:0 }); return; }
+  closeRun(); learning = []; $('learn').textContent = 'Abbrechen'; say('Anlernen: Ball zehnmal hochhalten'); scrollTo({ top:0 });
+};
+$('forget').onclick = () => { S.sound = null; save(); settings(); $('learn').textContent = 'Anlernen'; say('Klang vergessen. Es zählt wieder jeder kurze Klick.'); };
+for (const id of ['thr', 'dead', 'gap']) $(id).oninput = e => { S[id] = +e.target.value; save(); settings(); };
+$('file').onchange = e => { if (e.target.files[0]) analyse(e.target.files[0]); e.target.value = ''; };
+addEventListener('pagehide', () => { closeRun(); stop(); });
+if (S.sound) $('learn').textContent = 'Neu anlernen';
+settings(); paint(); draw();
+}
+</script>
+</body>
+</html>
