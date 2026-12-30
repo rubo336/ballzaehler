@@ -1,6 +1,6 @@
 # Ballhochhalten-Zähler
 
-Zählt über das Mikrofon, wie oft ein Tischtennisball auf dem Schläger aufkommt.
+Zählt über das Mikrofon, wie oft ein Tischtennisball auf dem Schläger aufkommt. Dazu misst eine Uhr, wie lange die Serie dauert: vom ersten bis zum letzten Treffer.
 
 **Öffnen:** https://rubo336.github.io/ballzaehler/
 
